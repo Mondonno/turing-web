@@ -1,45 +1,15 @@
-export type Direction = 'L' | 'R' | 'S' | 'Z';
-export type Rule = [state: string, read: string, write: string, direction: Direction, destination: string];
-export interface MachineInput {
-  name?: string;
-  states: string[];
-  alphabet: string;
-  blank: string;
-  start: string;
-  finals: string[];
-  length: number;
-  head: number;
-  input: string;
-  rules: Rule[];
-}
-export type Machine = MachineInput & { min: number; max: number };
-export interface Configuration {
-  q: string;
-  head: number;
-  tape: Map<number, string>;
-  used: number;
-  step: number;
-  done: string;
-}
-export interface Run {
-  machine: Machine;
-  initial: Configuration;
-  next(configuration: Configuration): Configuration | null;
-}
-
 export const LIMIT = 1500;
-export const key = (q: string, s: string) => JSON.stringify([q, s]);
-export const chars = (s: string) => [...s].filter((c) => !/\s/u.test(c));
-const unique = <T,>(xs: Iterable<T>) => [...new Set(xs)];
-function error(s: string): never {
+export const key = (q, s) => JSON.stringify([q, s]);
+export const chars = (s) => [...s].filter((c) => !/\s/u.test(c));
+const unique = (xs) => [...new Set(xs)];
+const error = (s) => {
   throw new Error(s);
-}
-const isToken = (s: unknown) => typeof s === "string" && /^[^\s,]{1,14}$/u.test(s);
-const symbol = (s: unknown) =>
+};
+const isToken = (s) => typeof s === "string" && /^[^\s,]{1,14}$/u.test(s);
+const symbol = (s) =>
   typeof s === "string" && chars(s).length === 1 && [...s].length === 1;
-export const legacyDirections = { "-": "L", "+": "R", "0": "Z" } as const;
 export const directions = { L: -1, R: 1, S: 0, Z: 0 };
-export const defaultMachine = Object.freeze<MachineInput>({
+export const defaultMachine = Object.freeze({
   states: ["0", "1", "2", "8"],
   alphabet: "#,012",
   blank: "#",
@@ -50,7 +20,7 @@ export const defaultMachine = Object.freeze<MachineInput>({
   input: "",
   rules: [],
 });
-export function normalize(raw: MachineInput): Machine {
+export function normalize(raw) {
   if (
     !raw || !Array.isArray(raw.states) || raw.states.length < 1 ||
     raw.states.length > 100 || raw.states.some((s) => !isToken(s)) ||
@@ -96,8 +66,8 @@ export function normalize(raw: MachineInput): Machine {
     !Array.isArray(raw.rules) ||
     raw.rules.length > states.length * alphabet.length
   ) error("Nieprawidłowa lista reguł.");
-  const seen = new Set<string>(),
-    rules = raw.rules.map((r): Rule => {
+  const seen = new Set(),
+    rules = raw.rules.map((r) => {
       if (!Array.isArray(r) || r.length !== 5) {
         error("Każda reguła potrzebuje dokładnie 5 wartości.");
       }
@@ -130,11 +100,11 @@ export function normalize(raw: MachineInput): Machine {
     max,
   };
 }
-export function serialize(m: Machine): string {
+export function serialize(m) {
   const { min, max, ...config } = m;
   return JSON.stringify({ format: "symulator-mt-v2", ...config }, null, 2);
 }
-export function parseLegacy(source: string): Machine {
+export function parseLegacy(source) {
   const [header, ...rows] = source.replace(/^\uFEFF/u, "").trim().split(
     /\r?\n/u,
   );
@@ -145,7 +115,7 @@ export function parseLegacy(source: string): Machine {
   ) error("Plik .mt: oczekuję nagłówka z alfabetem i od 1 do 100 wierszy.");
   const states = rows.map((_, i) => String(i)),
     targets = new Set(states),
-    rules: Rule[] = [];
+    rules = [];
   rows.forEach((line, i) => {
     const values = line.trim().split(/\s+/u);
     if (values.length !== 3 * alphabet.length) {
@@ -158,11 +128,11 @@ export function parseLegacy(source: string): Machine {
       }
       const dest = String(Number(d));
       targets.add(dest);
-      rules.push([String(i), ch, w, legacyDirections[v as keyof typeof legacyDirections], dest]);
+      rules.push([String(i), ch, w, { "-": "L", "+": "R", "0": "Z" }[v], dest]);
     });
   });
   return normalize({
-    states: [...targets].sort((a, b) => Number(a) - Number(b)),
+    states: [...targets].sort((a, b) => a - b),
     alphabet: unique([...alphabet, "#"]).join(""),
     blank: "#",
     start: "0",
@@ -173,10 +143,10 @@ export function parseLegacy(source: string): Machine {
     rules,
   });
 }
-export function parseFile(source: string, name = ""): Machine {
+export function parseFile(source, name = "") {
   if (source.length > 1_000_000) error("Plik ma ponad 1 MB.");
   if (/\.json$/i.test(name) || source.trimStart().startsWith("{")) {
-    const value = JSON.parse(source.replace(/^\uFEFF/u, "")) as (MachineInput & { format?: string }) | null;
+    const value = JSON.parse(source.replace(/^\uFEFF/u, ""));
     if (value?.format !== "symulator-mt-v2") {
       error("To nie jest plik JSON tego symulatora.");
     }
@@ -184,23 +154,22 @@ export function parseFile(source: string, name = ""): Machine {
   }
   return parseLegacy(source);
 }
-export function makeRun(raw: MachineInput): Run {
+export function makeRun(raw) {
   const machine = normalize(raw);
   const lookup = new Map(machine.rules.map((r, i) => [key(r[0], r[1]), i]));
   const finals = new Set(machine.finals);
-  const initial: Configuration = {
+  const initial = {
     q: machine.start,
     head: machine.head,
     tape: new Map(
-      [...machine.input].map((s, i) => [i, s] as const).filter(([, s]) =>
+      [...machine.input].map((s, i) => [i, s]).filter(([, s]) =>
         s !== machine.blank
       ),
     ),
     used: -1,
     step: 0,
-    done: "",
   };
-  const check = (c: Configuration) => {
+  const check = (c) => {
     if (finals.has(c.q)) return "Stan końcowy: " + c.q + ".";
     if (!lookup.has(key(c.q, c.tape.get(c.head) ?? machine.blank))) {
       return "Brak reguły dla " + c.q + " / " +
@@ -216,20 +185,18 @@ export function makeRun(raw: MachineInput): Run {
     next(c) {
       if (c.done) return null;
       const used = lookup.get(key(c.q, c.tape.get(c.head) ?? machine.blank));
-      if (used === undefined) return null;
-      const [, , write, dir, dest] = machine.rules[used],
+      const [q, read, write, dir, dest] = machine.rules[used],
         tape = new Map(c.tape);
       if (write === machine.blank) tape.delete(c.head);
       else tape.set(c.head, write);
       const target = c.head + directions[dir],
         out = target < machine.min || target > machine.max;
-      const n: Configuration = {
+      const n = {
         q: dest,
         head: out ? c.head : target,
         tape,
         used,
         step: c.step + 1,
-        done: "",
       };
       n.done = dir === "Z"
         ? "Reguła kazała się zatrzymać."
@@ -242,7 +209,7 @@ export function makeRun(raw: MachineInput): Run {
 }
 
 /** Encode only tables the reference .mt reader can round-trip without changing rules. */
-export function exportMt(raw: MachineInput): string {
+export function exportMt(raw) {
   const m = normalize(raw);
   if (m.blank !== "#" || m.start !== "0") {
     error("Zapis .mt wymaga symbolu pustego # i stanu początkowego 0.");
