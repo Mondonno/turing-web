@@ -20,7 +20,7 @@ describe('machine', () => {
     const moved = run.next(run.initial)!;
     expect([moved.head, moved.tape.get(0)]).toEqual([1, '1']);
     const stopped = run.next(moved)!;
-    expect([stopped.q, stopped.step, stopped.head, stopped.done]).toEqual(['0', 2, 1, 'Reguła kazała się zatrzymać.']);
+    expect([stopped.q, stopped.step, stopped.head, stopped.done?.pl]).toEqual(['0', 2, 1, 'Reguła kazała się zatrzymać.']);
     expect(run.next(stopped)).toBeNull();
   });
 

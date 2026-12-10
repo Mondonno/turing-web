@@ -87,3 +87,56 @@ it('rebuilds the spatial diagram from edits in the characteristic table', async 
   expect(diagram.textContent).not.toBe(oldDiagram);
   expect(diagram.textContent).toMatch(/\(2\)-+\[1\/0,R\]-+>\(\(8\)\)/u);
 });
+
+it('switches languages without losing edits and moves the instructions to Help', async () => {
+  const user = userEvent.setup();
+  const view = render(<App />);
+  const flags = screen.getByRole('group', { name: 'Język' });
+  expect(within(flags).getByRole('button', { name: 'Polski' }).textContent).toBe('🇵🇱');
+  const english = within(flags).getByRole('button', { name: 'English' });
+  expect(english.textContent).toBe('🇬🇧');
+  fireEvent.change(screen.getByLabelText('Tekst na taśmie'), { target: { value: '01' } });
+  await user.click(english);
+  expect(document.documentElement.lang).toBe('en');
+  expect(document.title).toBe('Turing machine simulator');
+  const simulator = screen.getByRole('tabpanel', { name: 'Simulator' });
+  expect(within(simulator).getByLabelText('Tape input')).toHaveProperty('value', '01');
+  expect(within(simulator).queryByText(/Separate state names with spaces/)).toBeNull();
+
+  const activeTab = screen.getByRole('tab', { name: 'Simulator' });
+  activeTab.focus();
+  await user.keyboard('{ArrowRight}');
+  expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Help' }));
+  const help = screen.getByRole('tabpanel', { name: 'Help' });
+  expect(within(help).getByText(/Separate state names with spaces/)).toBeTruthy();
+  expect(within(help).getByText('q1 0 R')).toBeTruthy();
+  expect(screen.queryByRole('tabpanel', { name: 'Simulator' })).toBeNull();
+
+  await user.click(screen.getByRole('button', { name: 'Polski' }));
+  const pomoc = screen.getByRole('tabpanel', { name: 'Pomoc' });
+  expect(within(pomoc).getByText(/Nazwy stanów oddziel spacjami/)).toBeTruthy();
+  await user.click(screen.getByRole('tab', { name: 'Symulator' }));
+  expect(screen.getByLabelText('Tekst na taśmie')).toHaveProperty('value', '01');
+
+  await user.click(screen.getByRole('button', { name: 'English' }));
+  view.unmount();
+  render(<App />);
+  expect(screen.getByRole('tab', { name: 'Help' })).toBeTruthy();
+});
+
+it('translates an existing validation message and halt reason on language switch', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  fireEvent.change(screen.getByLabelText('Długość'), { target: { value: '0' } });
+  await user.click(screen.getByRole('button', { name: 'Zastosuj konfigurację' }));
+  expect(screen.getByRole('alert').textContent).toContain('Długość taśmy');
+  await user.click(screen.getByRole('button', { name: 'English' }));
+  expect(screen.getByRole('alert').textContent).toContain('Tape length');
+  fireEvent.change(screen.getByLabelText('Length'), { target: { value: '101' } });
+  fireEvent.change(screen.getByLabelText('Rule 0 / #'), { target: { value: '0 # Z' } });
+  await user.click(screen.getByRole('button', { name: 'Apply configuration' }));
+  await user.click(screen.getByRole('button', { name: 'Step' }));
+  expect(screen.getByText(/The rule stopped the machine/)).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Polski' }));
+  expect(screen.getByText(/Reguła kazała się zatrzymać/)).toBeTruthy();
+});
