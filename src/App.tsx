@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ChangeEvent, KeyboardEvent } from 'react';
 import { Help } from './Help';
-import { AnalyticsControls } from './AnalyticsControls';
 import { loadLanguage, LocalizedError, message, saveLanguage, translate } from './localization';
 import type { Language, Message } from './localization';
 import { StateGraph } from './StateGraph';
@@ -360,6 +359,5 @@ export function App() {
     <section id="help-panel" role="tabpanel" aria-labelledby="help-tab" tabIndex={0} hidden={tab !== 'help'}>
       <Help language={language} />
     </section>
-    <AnalyticsControls language={language} />
   </main>;
 }
