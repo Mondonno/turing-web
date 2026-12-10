@@ -64,3 +64,26 @@ it('exports readable .mt rather than JSON and restores the imported table', asyn
   });
   expect(parseFile(text, 'maszyna-turinga.mt').rules).toEqual(parseFile(machine).rules);
 });
+
+it('rebuilds the spatial diagram from edits in the characteristic table', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  const diagram = screen.getByRole('region', { name: 'Diagram stanów ASCII' });
+  const set = (name: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(name, { exact: true }), { target: { value } });
+  set('Końcowe', '8');
+  set('Reguła 0 / 0', '1 1 R');
+  set('Reguła 0 / 1', '2 1 L');
+  set('Reguła 1 / 0', '0 1 L');
+  set('Reguła 1 / 1', '1 1 R');
+  set('Reguła 2 / 0', '1 1 L');
+  set('Reguła 2 / 1', '8 1 R');
+  const apply = screen.getByRole('button', { name: 'Zastosuj konfigurację' });
+  await user.click(apply);
+  expect(diagram.textContent).toMatch(/\(2\)-+\[1\/1,R\]-+>\(\(8\)\)/u);
+  const oldDiagram = diagram.textContent;
+  set('Reguła 2 / 1', '8 0 R');
+  await user.click(apply);
+  expect(diagram.textContent).not.toBe(oldDiagram);
+  expect(diagram.textContent).toMatch(/\(2\)-+\[1\/0,R\]-+>\(\(8\)\)/u);
+});

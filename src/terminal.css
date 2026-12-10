@@ -460,3 +460,33 @@ h2 .prefix {
   display: inline-block;
   min-width: 5ch;
 }
+
+.ascii-diagram {
+  min-width: max-content;
+  margin: 0;
+  white-space: pre;
+  font: inherit;
+  line-height: 1.3;
+  font-variant-ligatures: none;
+  color: var(--muted);
+}
+.ascii-diagram [data-state] {
+  color: var(--text);
+  font-weight: 650;
+}
+.ascii-diagram .on-state, .ascii-diagram .on-edge {
+  color: var(--green);
+  background: var(--greenbg);
+}
+.graph-index {
+  margin-top: 0.4rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.graph-index summary {
+  cursor: pointer;
+}
+.graph-transitions {
+  max-height: 220px;
+  padding: 0.45rem 0.7rem;
+}
